@@ -60,10 +60,23 @@ Desktop.ini
 
 # Data files (raw images can be large)
 data/raw/
-data/annotated/
+data/annotated/images/*
+data/annotated/labels/*
+!data/annotated/images/.gitkeep
+!data/annotated/labels/.gitkeep
 
-# Dataset (optional - uncomment if you want to exclude from git)
-# data/dataset/
+# Dataset (exclude data but keep directory structure)
+data/dataset/train/images/*
+data/dataset/train/labels/*
+data/dataset/val/images/*
+data/dataset/val/labels/*
+data/dataset/test/images/*
+data/dataset/test/labels/*
+!data/dataset/**/.gitkeep
+
+# YOLO cache files
+*.cache
+labels.cache
 
 # Model weights and checkpoints (can be large)
 models/weights/
@@ -88,3 +101,6 @@ evaluation_grid.png
 # Temporary files
 *.tmp
 *.log
+
+# Claude config
+.claude/
