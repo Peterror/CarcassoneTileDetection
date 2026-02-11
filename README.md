@@ -1,17 +1,17 @@
 # Carcassonne Tile Detection
 
-A YOLOv8-nano based tile detection model for identifying Carcassonne game tiles in board photographs. This project enables AR-assisted tile classification for the Carcassonne board game on iOS.
+A YOLOv8-nano OBB based tile detection model for identifying Carcassonne game tiles in board photographs. This project enables AR-assisted tile classification for the Carcassonne board game on iOS.
 
 ## Overview
 
 This repository contains the complete workflow for:
-- Training a YOLOv8-nano object detection model to localize tiles
+- Training a YOLOv8-nano OBB object detection model to localize tiles
 - Exporting the model to CoreML for iOS deployment
 - Evaluating model performance on real board photographs
 
 **Scope:** Tile localization only (single class: "tile"). Classification of tile types is handled by a separate MobileNetV2 pipeline.
 
-**Target Platform:** Windows (training with NVIDIA GPU) → iOS (deployment via CoreML)
+**Target Platform:** Windows WSL (training with NVIDIA GPU) → iOS (deployment via CoreML)
 
 ## Project Structure
 
@@ -20,10 +20,10 @@ CarcassonneTileDetection/
 ├── data/
 │   ├── raw/                      # Original photographs
 │   │   └── boards/               # Complete/partial board photos
-│   ├── annotated/                # Images with annotations
+│   ├── annotated/                # Images with OBB annotations
 │   │   ├── images/
-│   │   └── labels/               # YOLO format .txt files
-│   └── dataset/                  # Final split dataset
+│   │   └── labels/               # YOLO OBB .txt files
+│   └── dataset/                  # Train/val/test split dataset
 │       ├── train/
 │       │   ├── images/
 │       │   └── labels/
@@ -33,13 +33,16 @@ CarcassonneTileDetection/
 │       └── test/
 │           ├── images/
 │           └── labels/
-├── models/
-│   ├── weights/                  # Training checkpoints
-│   └── export/                   # CoreML exports
+├── models/                       # CoreML export output
+│   ├── CarcassonneTileDetector.mlpackage
+│   └── CarcassonneTileDetector_info.txt
+├── runs/obb/                     # Ultralytics train/eval outputs
+│   ├── train*/
+│   └── evaluate/
 ├── scripts/
-│   ├── prepare_dataset.py        # Dataset splitting
-│   ├── train.py                  # Training script
-│   ├── evaluate.py               # Evaluation & visualization
+│   ├── prepare_dataset.py        # OBB dataset validation + split
+│   ├── train.py                  # OBB training
+│   ├── evaluate.py               # Test evaluation + visualization
 │   └── export_coreml.py          # CoreML conversion
 ├── configs/
 │   └── dataset.yaml              # Dataset configuration
@@ -82,7 +85,8 @@ pip install label-studio
 label-studio start
 ```
 - Create single-class "tile" annotations
-- Export in YOLO format to `data/annotated/`
+- Export in YOLO OBB format to `data/annotated/`
+- Label file format expected by scripts: `class_id x1 y1 x2 y2 x3 y3 x4 y4` (normalized)
 
 ### 3. Prepare Dataset
 ```bash
@@ -109,13 +113,14 @@ python scripts/export_coreml.py
 The exported CoreML model (`CarcassonneTileDetector.mlpackage`) provides:
 
 **Input:** RGB Image 640×640
-**Output:** Bounding boxes + confidence scores for detected tiles
+**Output:** Detection tensors with confidence values (model is trained on OBB labels)
 
 ### Detection Output Structure
 
 ```swift
 struct DetectedTile {
-    let boundingBox: CGRect
+    let corners: [CGPoint]   // 4 points, clockwise
+    let boundingBox: CGRect  // Derived axis-aligned rect if needed
     let confidence: Float
     let id: UUID
 }

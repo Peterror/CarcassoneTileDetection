@@ -1,7 +1,7 @@
 # Project Context for Claude
 
 ## Project Overview
-**CarcassonneTileDetection** - YOLOv8-nano object detection model for localizing Carcassonne board game tiles in photographs.
+**CarcassonneTileDetection** - YOLOv8-nano OBB (oriented bounding box) object detection model for localizing Carcassonne board game tiles in photographs.
 
 **Purpose:** Train a single-class ("tile") detector on Windows with NVIDIA GPU, export to CoreML for iOS deployment.
 
@@ -9,31 +9,35 @@
 
 ## Current Status
 - ✅ Repository initialized with git
-- ✅ Directory structure created
-- ✅ Dependencies specified (requirements.txt)
-- ✅ Configuration files ready (configs/dataset.yaml)
-- ⏳ **Next:** Data collection (300-500 board photographs)
+- ✅ OBB dataset preparation script implemented (`scripts/prepare_dataset.py`)
+- ✅ OBB training script implemented (`scripts/train.py`)
+- ✅ OBB evaluation script implemented (`scripts/evaluate.py`)
+- ✅ CoreML export script implemented (`scripts/export_coreml.py`)
+- ⏳ **Next:** Expand dataset size and improve generalization
 
 ## Key Technical Details
 
 ### Training Platform
 - Windows PC with NVIDIA GPU (RTX 3080 recommended)
 - Python 3.11, CUDA 11.8/12.x, cuDNN 8.x
-- YOLOv8-nano model (Ultralytics)
+- YOLOv8-nano OBB model (Ultralytics, `yolov8n-obb.pt`)
 
 ### Deployment Platform
 - iOS via CoreML
 - Input: 640×640 RGB image
-- Output: Bounding boxes + confidence scores
+- Output: detections with confidence; model is trained using OBB labels
 
 ### Dataset Structure
 ```
 data/
 ├── raw/boards/          # Original photos (300-500 images)
-├── annotated/           # YOLO format annotations
+├── annotated/           # YOLO OBB annotations
 │   ├── images/
-│   └── labels/          # .txt files (class_id center_x center_y width height)
+│   └── labels/          # .txt files (class_id x1 y1 x2 y2 x3 y3 x4 y4)
 └── dataset/             # Split 70/15/15 (train/val/test)
+    ├── train/{images,labels}
+    ├── val/{images,labels}
+    └── test/{images,labels}
 ```
 
 ### Training Target
@@ -58,9 +62,9 @@ data/
 ### Annotation Tool
 - Label Studio (local) or LabelImg
 - Single class: "tile"
-- Tight bounding boxes (~2-5px padding)
+- Tight oriented boxes around each tile
 - Skip tiles <50% visible at frame edges
-- YOLO format: normalized center coordinates + dimensions
+- YOLO OBB format: normalized corner coordinates (8 values per object)
 
 ## Workflow Pipeline
 
@@ -68,26 +72,26 @@ data/
 AR Pipeline → [Tile Detection] → Classification
                     ↓
             DetectedTile struct
-            - boundingBox: CGRect
+            - corners: 4 points (or derived axis-aligned CGRect)
             - confidence: Float
             - id: UUID
 ```
 
-## Key Scripts (To Be Created)
+## Key Scripts
 
-1. **scripts/prepare_dataset.py** - Split annotated data (70/15/15)
-2. **scripts/train.py** - Train YOLOv8-nano (100 epochs, batch=16)
-3. **scripts/evaluate.py** - Evaluate on test set, visualize predictions
-4. **scripts/export_coreml.py** - Export to CoreML with NMS, FP16
+1. **scripts/prepare_dataset.py** - Validate YOLO OBB labels and split data (70/15/15), symlink/copy into `data/dataset`
+2. **scripts/train.py** - Train YOLOv8-nano OBB (`yolov8n-obb.pt`) to `runs/obb/train*`
+3. **scripts/evaluate.py** - Evaluate on test split and create visualizations in `runs/obb/evaluate`
+4. **scripts/export_coreml.py** - Export trained model to CoreML (`models/CarcassonneTileDetector.mlpackage`)
 
 ## Training Configuration
 
-- Model: yolov8n.pt (pretrained)
+- Model: yolov8n-obb.pt (pretrained)
 - Epochs: 100
 - Image size: 640×640
 - Batch size: 16
 - Early stopping: patience=20
-- Augmentation: HSV, rotation, translation, scale, flip, mosaic, mixup
+- Augmentation: HSV, rotation, translation, scale, flip, mosaic, mixup (see `scripts/train.py`)
 
 ## Dataset Config Location
 `configs/dataset.yaml` - Points to `data/dataset/` with train/val/test splits
@@ -95,7 +99,6 @@ AR Pipeline → [Tile Detection] → Classification
 ## Detailed Documentation
 See **TILE_DETECTION_PLAN.md** for complete implementation guide including:
 - Detailed setup instructions
-- Annotation guidelines with visual examples
-- Training parameter explanations
-- Troubleshooting guide
-- Complete phase checklist
+- OBB annotation and dataset preparation notes
+- Script-by-script behavior and output paths
+- Evaluation and export workflow
